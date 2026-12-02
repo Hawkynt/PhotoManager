@@ -10,7 +10,7 @@ namespace Hawkynt.PhotoManager.Benchmarks;
 /// Measures the separable dilation vs the naive multi-pass dilation.
 /// Run with: dotnet run -c Release -- --filter *Dilate*
 /// </summary>
-[SimpleJob(RuntimeMoniker.Net80)]
+[SimpleJob(RuntimeMoniker.Net10_0)]
 [MemoryDiagnoser]
 public class DilateMaskBenchmarks {
   private Image<Rgba32> _mask = null!;

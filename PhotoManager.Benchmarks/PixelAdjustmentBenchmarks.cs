@@ -11,7 +11,7 @@ namespace Hawkynt.PhotoManager.Benchmarks;
 /// scalar+sequential, scalar+parallel, SIMD+sequential, SIMD+parallel.
 /// Run with: dotnet run -c Release -- --filter *PixelAdjustment*
 /// </summary>
-[SimpleJob(RuntimeMoniker.Net80)]
+[SimpleJob(RuntimeMoniker.Net10_0)]
 [MemoryDiagnoser]
 public class PixelAdjustmentBenchmarks {
   private Image<Rgba32> _image = null!;

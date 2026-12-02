@@ -29,7 +29,7 @@ cd PhotoManager/PhotoManager.CLI
 dotnet build -c Release
 ```
 
-The executable will be in `bin/Release/net8.0/PhotoManager.CLI.exe`
+The executable will be in `bin/Release/net10.0/PhotoManager.CLI.exe`
 
 ## Usage
 

@@ -16,5 +16,5 @@ jobs:
     with:
       solution: PhotoManager.slnx
       test-target: PhotoManager.Tests/PhotoManager.Tests.csproj
-      dotnet-version: '8.x'
+      dotnet-version: '10.x'
       clone-siblings: '[{"repository":"Hawkynt/CompressionWorkbench","path":"../CompressionWorkbench"}]'

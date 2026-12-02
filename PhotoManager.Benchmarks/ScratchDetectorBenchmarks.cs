@@ -10,7 +10,7 @@ namespace Hawkynt.PhotoManager.Benchmarks;
 /// Measures the classical Frangi scratch detector.
 /// Run with: dotnet run -c Release -- --filter *ScratchDetector*
 /// </summary>
-[SimpleJob(RuntimeMoniker.Net80)]
+[SimpleJob(RuntimeMoniker.Net10_0)]
 [MemoryDiagnoser]
 public class ScratchDetectorBenchmarks {
   private Image<Rgba32> _image = null!;

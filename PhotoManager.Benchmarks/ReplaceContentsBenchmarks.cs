@@ -9,7 +9,7 @@ namespace Hawkynt.PhotoManager.Benchmarks;
 /// Measures the bulk Span.CopyTo-based ReplaceContents.
 /// Run with: dotnet run -c Release -- --filter *ReplaceContents*
 /// </summary>
-[SimpleJob(RuntimeMoniker.Net80)]
+[SimpleJob(RuntimeMoniker.Net10_0)]
 [MemoryDiagnoser]
 public class ReplaceContentsBenchmarks {
   private Image<Rgba32> _src = null!;
