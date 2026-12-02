@@ -58,6 +58,17 @@ public class WatermarkRenderTests {
     // (font may be missing on the host — accept zero only when no system
     // font collection is available).
     var changed = CountChangedPixels(baseline, watermarked, 0, 0, 200, 80);
+    foreach (var fam in SixLabors.Fonts.SystemFonts.Families) {
+      string probe;
+      try {
+        var f = fam.CreateFont(24);
+        var b = SixLabors.Fonts.TextMeasurer.MeasureBounds("© Photo", new SixLabors.Fonts.TextOptions(f));
+        using var img = SolidGrey(200, 80);
+        SixLabors.ImageSharp.Processing.ProcessingExtensions.Mutate(img, c => SixLabors.ImageSharp.Drawing.Processing.DrawTextExtensions.DrawText(c, "© Photo", f, SixLabors.ImageSharp.Color.White, new SixLabors.ImageSharp.PointF(10, 10)));
+        probe = $"bounds={b} changed={CountChangedPixels(src, img, 0, 0, 200, 80)}";
+      } catch (Exception ex) { probe = "EX " + ex.GetType().Name + ": " + ex.Message; }
+      Console.WriteLine($"DIAGFONT '{fam.Name}' {probe}");
+    }
     if (SixLabors.Fonts.SystemFonts.Families.Any())
       Assert.That(changed, Is.GreaterThan(0));
 
