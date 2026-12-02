@@ -8,7 +8,7 @@
          Avalonia handles this cross-platform correctly: on Linux/macOS WinExe
          is treated as a plain executable with no console. -->
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
@@ -47,12 +47,12 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
     <PackageReference Include="Avalonia.ReactiveUI" Version="11.2.3" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
     <PackageReference Include="SixLabors.ImageSharp" Version="3.1.11" />
     <PackageReference Include="Mapsui.Avalonia" Version="4.1.8" />
   </ItemGroup>
 
-  <!-- bin/Debug/net8.0 is intentionally a multi-file output (the normal
+  <!-- bin/Debug/net10.0 is intentionally a multi-file output (the normal
        `dotnet build` shape). For a clean single-file Debug exe (same path
        Release uses) run `dotnet publish -c Debug` with the self-contained
        flag plus an output dir. -->

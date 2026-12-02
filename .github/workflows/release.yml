@@ -105,7 +105,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: "${{ needs.build.outputs.nuget-artifact }}", path: artifacts }
       - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: '8.x' }
+        with: { dotnet-version: '10.x' }
 
       - name: Publish to NuGet.org (Trusted Publishing + acceptance check)
         uses: Hawkynt/RepositoryTemplate/nuget-publish@v1

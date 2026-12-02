@@ -25,7 +25,7 @@ jobs:
       repo-readme-gui: true
       solution: PhotoManager.slnx
       test-target: PhotoManager.Tests/PhotoManager.Tests.csproj
-      dotnet-version: '8.x'
+      dotnet-version: '10.x'
       os-matrix: '["ubuntu-latest","windows-latest","macos-latest"]'
       # PhotoManager.Core compiles ..\CompressionWorkbench\Compression.Lib\FileFormats\FileFormat.JpegArchive\*.cs, so
       # the sibling has to sit BESIDE the workspace — which actions/checkout cannot do.
@@ -44,7 +44,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.x'
+          dotnet-version: '10.x'
 
       - name: Clone sibling CompressionWorkbench
         shell: bash

@@ -285,7 +285,7 @@ The system assigns reliability scores to different date sources:
 ## 🛠️ Building
 
 ### Prerequisites
-- .NET 8.0 SDK or later
+- .NET 10.0 SDK or later
 - Visual Studio 2022 or VS Code with C# extension
 
 ### Building the Solution

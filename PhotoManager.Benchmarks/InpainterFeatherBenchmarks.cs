@@ -11,7 +11,7 @@ namespace Hawkynt.PhotoManager.Benchmarks;
 /// Chebyshev distance transform for the inpainter's feathered blend.
 /// Run with: dotnet run -c Release -- --filter *Feather*
 /// </summary>
-[SimpleJob(RuntimeMoniker.Net80)]
+[SimpleJob(RuntimeMoniker.Net10_0)]
 [MemoryDiagnoser]
 public class InpainterFeatherBenchmarks {
   private float[] _mask = null!;

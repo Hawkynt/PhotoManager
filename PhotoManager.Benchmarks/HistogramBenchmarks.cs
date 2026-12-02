@@ -10,7 +10,7 @@ namespace Hawkynt.PhotoManager.Benchmarks;
 /// Measures histogram computation.
 /// Run with: dotnet run -c Release -- --filter *Histogram*
 /// </summary>
-[SimpleJob(RuntimeMoniker.Net80)]
+[SimpleJob(RuntimeMoniker.Net10_0)]
 [MemoryDiagnoser]
 public class HistogramBenchmarks {
   private Image<Rgba32> _image = null!;
