@@ -58,23 +58,44 @@ public class WatermarkRenderTests {
     // (font may be missing on the host — accept zero only when no system
     // font collection is available).
     var changed = CountChangedPixels(baseline, watermarked, 0, 0, 200, 80);
-    foreach (var fam in SixLabors.Fonts.SystemFonts.Families) {
-      string probe;
-      try {
-        var f = fam.CreateFont(24);
-        var b = SixLabors.Fonts.TextMeasurer.MeasureBounds("© Photo", new SixLabors.Fonts.TextOptions(f));
-        using var img = SolidGrey(200, 80);
-        SixLabors.ImageSharp.Processing.ProcessingExtensions.Mutate(img, c => SixLabors.ImageSharp.Drawing.Processing.DrawTextExtensions.DrawText(c, "© Photo", f, SixLabors.ImageSharp.Color.White, new SixLabors.ImageSharp.PointF(10, 10)));
-        probe = $"bounds={b} changed={CountChangedPixels(src, img, 0, 0, 200, 80)}";
-      } catch (Exception ex) { probe = "EX " + ex.GetType().Name + ": " + ex.Message; }
-      Console.WriteLine($"DIAGFONT '{fam.Name}' {probe}");
-    }
     if (SixLabors.Fonts.SystemFonts.Families.Any())
       Assert.That(changed, Is.GreaterThan(0));
 
     // Top-left region should be unchanged regardless.
     var topLeftChanged = CountChangedPixels(baseline, watermarked, 0, 0, 60, 30);
     Assert.That(topLeftChanged, Is.Zero);
+  }
+
+  [Test]
+  public void RankWatermarkFamilies_PrefersArialThenNamedSansFaces() {
+    var ranked = ImageDeveloper.RankWatermarkFamilies(["Lato", "Liberation Sans", "DejaVu Sans", "Arial"]);
+    Assert.That(ranked, Is.EqualTo(new[] { "Arial", "DejaVu Sans", "Liberation Sans", "Lato" }));
+  }
+
+  [Test]
+  public void RankWatermarkFamilies_PutsEmojiAndSymbolFacesLast() {
+    // ubuntu-26.04 ships "Noto Color Emoji" (CBDT, no 'loca' table): it matched the old "noto"
+    // heuristic and every DrawText with it threw, so the watermark silently vanished.
+    var ranked = ImageDeveloper.RankWatermarkFamilies(["Noto Color Emoji", "OpenSymbol", "Noto Sans", "Lato"]);
+    Assert.That(ranked, Is.EqualTo(new[] { "Noto Sans", "Lato", "Noto Color Emoji", "OpenSymbol" }));
+  }
+
+  [Test]
+  public void RankWatermarkFamilies_SansHeuristicBeatsArbitraryFamilies() {
+    var ranked = ImageDeveloper.RankWatermarkFamilies(["Zapfino", "Some Sans Thing", "Cantarell"]);
+    Assert.That(ranked[0], Is.EqualTo("Some Sans Thing"));
+    Assert.That(ranked, Has.Count.EqualTo(3));
+  }
+
+  [Test]
+  public void RankWatermarkFamilies_IsCaseInsensitiveAndStableForTies() {
+    var ranked = ImageDeveloper.RankWatermarkFamilies(["b font", "ARIAL", "a font"]);
+    Assert.That(ranked, Is.EqualTo(new[] { "ARIAL", "b font", "a font" }));
+  }
+
+  [Test]
+  public void RankWatermarkFamilies_Empty_ReturnsEmpty() {
+    Assert.That(ImageDeveloper.RankWatermarkFamilies([]), Is.Empty);
   }
 
   [Test]
