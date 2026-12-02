@@ -89,10 +89,9 @@
          package finally appears on NuGet. -->
   </ItemGroup>
 
-  <!-- Cross-workspace references to the shared format libraries. Both
-       repos live side-by-side under the same parent directory; layout
-       moves break this. CompressionWorkbench supplies the JPEG metadata
-       surgery; PNGCrushCS adds RAW container readers (CR2/NEF/ARW/...
+  <!-- Format libraries: CompressionWorkbench supplies the JPEG metadata
+       surgery (see the sibling-source block below); PNGCrushCS adds RAW
+       container readers (CR2/NEF/ARW/...
        and DNG) that feed the develop pipeline, plus modern container
        formats ImageSharp can't decode natively (HEIC, AVIF, JPEG2000,
        HDR/EXR, PSD/PSB, APNG, DDS) and previously-broken ones we already
@@ -109,7 +108,6 @@
        Per-adapter ProjectReferences also let us update individual
        adapters in lockstep when PNGCrushCS reorganises its layout. -->
   <ItemGroup>
-    <ProjectReference Include="..\..\CompressionWorkbench\FileFormats\FileFormat.JpegArchive\FileFormat.JpegArchive.csproj" />
     <!-- Bundled aggregate package: 553 FileFormat.<Name> adapter DLLs in
          lib/ — exposes every type the develop pipeline needs (Apng, Avif,
          CameraRaw, Dds, Dng, Exr, Hdr, Heif, Ico, Jpeg2000, Pcx, Psd, …).
@@ -119,6 +117,27 @@
          nuget.org and the local fallback can be deleted. -->
     <PackageReference Include="Hawkynt.FileFormats.Images" Version="1.0.0" />
   </ItemGroup>
+
+  <!-- JPEG / TIFF / PNG / WebP metadata surgery (namespace FileFormat.JpegArchive) compiled from
+       the sibling CompressionWorkbench checkout, which has to sit beside this repository
+       (..\CompressionWorkbench). CompressionWorkbench folded its standalone, net8-capable
+       FileFormat.JpegArchive project into the net10-only Compression.Lib, and no NuGet package
+       ships these types, so the self-contained sources are compiled in here. The two files left
+       out implement CompressionWorkbench's archive-descriptor contracts (Compression.Registry,
+       net10-only) and are not used by PhotoManager - the same split the old project made for
+       its net8 target. -->
+  <PropertyGroup>
+    <CompressionWorkbenchJpegArchiveDir>$(MSBuildThisFileDirectory)..\..\CompressionWorkbench\Compression.Lib\FileFormats\FileFormat.JpegArchive\</CompressionWorkbenchJpegArchiveDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(CompressionWorkbenchJpegArchiveDir)*.cs"
+             Exclude="$(CompressionWorkbenchJpegArchiveDir)JpegArchiveDescriptor.cs;$(CompressionWorkbenchJpegArchiveDir)JpegLayoutMap.cs"
+             Link="External\FileFormat.JpegArchive\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="CheckCompressionWorkbenchSibling" BeforeTargets="CoreCompile"
+          Condition="!Exists('$(CompressionWorkbenchJpegArchiveDir)JpegSegmentSurgery.cs')">
+    <Error Text="CompressionWorkbench sources not found at $(CompressionWorkbenchJpegArchiveDir). Clone https://github.com/Hawkynt/CompressionWorkbench next to this repository (both under the same parent directory)." />
+  </Target>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Hawkynt.PhotoManager.Tests" />

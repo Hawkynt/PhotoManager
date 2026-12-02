@@ -1,4 +1,4 @@
-using System.Runtime.Intrinsics;
+﻿using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 using Hawkynt.PhotoManager.Core;
 using SixLabors.Fonts;
@@ -1976,8 +1976,8 @@ public static class ImageDeveloper {
   }
 
   /// Watermark layer: white text + 1 px black outline at the chosen corner /
-  /// centre, blended with WatermarkOpacity. Tries Arial first, then any
-  /// installed sans-serif, then the first system family. Failure is silent —
+  /// centre, blended with WatermarkOpacity. Font choice: see
+  /// ResolveWatermarkFont. Failure is silent —
   /// a missing font system shouldn't punch a hole in the develop pipeline.
   private static void ApplyWatermark(Image<Rgba32> image, DevelopSettings settings) {
     if (string.IsNullOrEmpty(settings.WatermarkText))
@@ -1990,7 +1990,7 @@ public static class ImageDeveloper {
 
     Font? font;
     try {
-      font = ResolveWatermarkFont(settings.WatermarkFontSize);
+      font = ResolveWatermarkFont(settings.WatermarkFontSize, settings.WatermarkText!);
     } catch {
       return;
     }
@@ -2033,17 +2033,47 @@ public static class ImageDeveloper {
     };
   }
 
-  private static Font? ResolveWatermarkFont(int size) {
+  /// Picks the first installed family that can actually lay out the watermark text, in
+  /// <see cref="RankWatermarkFamilies"/> order. Probing matters: a colour-bitmap face such as
+  /// "Noto Color Emoji" has no outline tables and throws on every draw.
+  private static Font? ResolveWatermarkFont(int size, string text) {
     if (size <= 0) return null;
-    if (SystemFonts.TryGet("Arial", out var arial))
-      return arial.CreateFont(size);
-    foreach (var family in SystemFonts.Families) {
-      var name = (family.Name ?? string.Empty).ToLowerInvariant();
-      if (name.Contains("sans") || name.Contains("dejavu") || name.Contains("liberation") || name.Contains("noto"))
-        return family.CreateFont(size);
-    }
+    var families = new Dictionary<string, FontFamily>(StringComparer.OrdinalIgnoreCase);
     foreach (var family in SystemFonts.Families)
-      return family.CreateFont(size);
+      families.TryAdd(family.Name ?? string.Empty, family);
+    foreach (var name in RankWatermarkFamilies(families.Keys)) {
+      try {
+        var font = families[name].CreateFont(size);
+        if (TextMeasurer.MeasureBounds(text, new TextOptions(font)).Width > 0)
+          return font;
+      } catch {
+        // Unusable face — try the next one.
+      }
+    }
     return null;
+  }
+
+  private static readonly string[] _PreferredWatermarkFamilies = ["Arial", "Helvetica", "DejaVu Sans", "Liberation Sans", "Noto Sans"];
+  private static readonly string[] _UnsuitableWatermarkFamilyHints = ["emoji", "symbol", "dingbat", "webdings", "wingdings"];
+
+  /// Orders family names for watermark use: the preferred sans faces first, then any other
+  /// "sans" face, then everything else, with emoji / symbol faces last. Ties keep input order.
+  internal static IReadOnlyList<string> RankWatermarkFamilies(IEnumerable<string> familyNames)
+    => familyNames
+      .Select((name, index) => (name, index, rank: RankOf(name)))
+      .OrderBy(t => t.rank)
+      .ThenBy(t => t.index)
+      .Select(t => t.name)
+      .ToList();
+
+  private static int RankOf(string name) {
+    if (_UnsuitableWatermarkFamilyHints.Any(h => name.Contains(h, StringComparison.OrdinalIgnoreCase)))
+      return int.MaxValue;
+    var preferred = Array.FindIndex(_PreferredWatermarkFamilies, p => p.Equals(name, StringComparison.OrdinalIgnoreCase));
+    if (preferred >= 0)
+      return preferred;
+    return name.Contains("sans", StringComparison.OrdinalIgnoreCase)
+      ? _PreferredWatermarkFamilies.Length
+      : _PreferredWatermarkFamilies.Length + 1;
   }
 }

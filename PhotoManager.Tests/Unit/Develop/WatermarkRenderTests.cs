@@ -67,6 +67,38 @@ public class WatermarkRenderTests {
   }
 
   [Test]
+  public void RankWatermarkFamilies_PrefersArialThenNamedSansFaces() {
+    var ranked = ImageDeveloper.RankWatermarkFamilies(["Lato", "Liberation Sans", "DejaVu Sans", "Arial"]);
+    Assert.That(ranked, Is.EqualTo(new[] { "Arial", "DejaVu Sans", "Liberation Sans", "Lato" }));
+  }
+
+  [Test]
+  public void RankWatermarkFamilies_PutsEmojiAndSymbolFacesLast() {
+    // ubuntu-26.04 ships "Noto Color Emoji" (CBDT, no 'loca' table): it matched the old "noto"
+    // heuristic and every DrawText with it threw, so the watermark silently vanished.
+    var ranked = ImageDeveloper.RankWatermarkFamilies(["Noto Color Emoji", "OpenSymbol", "Noto Sans", "Lato"]);
+    Assert.That(ranked, Is.EqualTo(new[] { "Noto Sans", "Lato", "Noto Color Emoji", "OpenSymbol" }));
+  }
+
+  [Test]
+  public void RankWatermarkFamilies_SansHeuristicBeatsArbitraryFamilies() {
+    var ranked = ImageDeveloper.RankWatermarkFamilies(["Zapfino", "Some Sans Thing", "Cantarell"]);
+    Assert.That(ranked[0], Is.EqualTo("Some Sans Thing"));
+    Assert.That(ranked, Has.Count.EqualTo(3));
+  }
+
+  [Test]
+  public void RankWatermarkFamilies_IsCaseInsensitiveAndStableForTies() {
+    var ranked = ImageDeveloper.RankWatermarkFamilies(["b font", "ARIAL", "a font"]);
+    Assert.That(ranked, Is.EqualTo(new[] { "ARIAL", "b font", "a font" }));
+  }
+
+  [Test]
+  public void RankWatermarkFamilies_Empty_ReturnsEmpty() {
+    Assert.That(ImageDeveloper.RankWatermarkFamilies([]), Is.Empty);
+  }
+
+  [Test]
   public void Apply_EmptyText_IsIdentity() {
     using var src = SolidGrey(80, 60);
     using var output = ImageDeveloper.Apply(src,

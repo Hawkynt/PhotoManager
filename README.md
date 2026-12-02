@@ -289,9 +289,12 @@ The system assigns reliability scores to different date sources:
 - Visual Studio 2022 or VS Code with C# extension
 
 ### Building the Solution
+PhotoManager.Core compiles the JPEG / TIFF / PNG / WebP metadata editors (`FileFormat.JpegArchive`) from a [CompressionWorkbench](https://github.com/Hawkynt/CompressionWorkbench) checkout, which must sit next to this repository under the same parent directory. The build stops with a message naming the expected path when it is missing.
+
 ```bash
-# Clone the repository
-git clone <repository-url>
+# Clone both repositories side by side
+git clone https://github.com/Hawkynt/CompressionWorkbench.git
+git clone https://github.com/Hawkynt/PhotoManager.git
 cd PhotoManager
 
 # Restore dependencies
