@@ -9,7 +9,7 @@
 
 ### Namespace `FileFormat.JpegArchive`
 
-[`ExifIfdParser`](#exififdparser) · [`ExifIfdParser.Ifd1Thumbnail`](#exififdparserifd1thumbnail) · [`ExifPatch`](#exifpatch) · [`ExifValueEncoding`](#exifvalueencoding) · [`GpsPoint`](#gpspoint) · [`IptcFields`](#iptcfields) · [`IptcIimEncoder`](#iptciimencoder) · [`JpegMetadataEditor`](#jpegmetadataeditor) · [`JpegOptimizer`](#jpegoptimizer) · [`JpegSegmentSurgery`](#jpegsegmentsurgery) · [`PngChunkSurgery`](#pngchunksurgery) · [`TiffEntry`](#tiffentry) · [`TiffFieldType`](#tifffieldtype) · [`TiffIfd`](#tiffifd) · [`TiffImage`](#tiffimage) · [`TiffMetadataEditor`](#tiffmetadataeditor) · [`TiffReader`](#tiffreader) · [`TiffTags`](#tifftags) · [`TiffWriter`](#tiffwriter) · [`WebpChunkSurgery`](#webpchunksurgery)
+[`ExifIfdParser`](#exififdparser) · [`ExifIfdParser.Ifd1Thumbnail`](#exififdparserifd1thumbnail) · [`ExifPatch`](#exifpatch) · [`ExifValueEncoding`](#exifvalueencoding) · [`GpsPoint`](#gpspoint) · [`IptcFields`](#iptcfields) · [`IptcIimEncoder`](#iptciimencoder) · [`JpegMetadataEditor`](#jpegmetadataeditor) · [`JpegSegmentSurgery`](#jpegsegmentsurgery) · [`PngChunkSurgery`](#pngchunksurgery) · [`TiffEntry`](#tiffentry) · [`TiffFieldType`](#tifffieldtype) · [`TiffIfd`](#tiffifd) · [`TiffImage`](#tiffimage) · [`TiffMetadataEditor`](#tiffmetadataeditor) · [`TiffReader`](#tiffreader) · [`TiffTags`](#tifftags) · [`TiffWriter`](#tiffwriter) · [`WebpChunkSurgery`](#webpchunksurgery)
 
 #### `ExifIfdParser`
 
@@ -144,14 +144,6 @@ High-level JPEG metadata editor. Reads the APP1 EXIF segment (if any), applies a
 | `BuildEmbeddedThumbnailPayload` | `static byte[] BuildEmbeddedThumbnailPayload(ReadOnlySpan<byte> jpegBytes, byte[] thumbnailJpegBytes, int thumbnailWidth, int thumbnailHeight)` | Builds the APP1 EXIF payload (incl. the 6-byte `Exif\0\0` prefix) for embedding `thumbnailJpegBytes` as the IFD1 thumbnail of `jpegBytes`. Existing IFD0 entries are preserved. Use `MaxApp1PayloadBytes` to check against the single-APP1 cap before calling `SetEmbeddedThumbnail`; this lets callers iterate on dimensions / quality without writing the file repeatedly. |
 | `ExtractTiffOrCreate` | `static TiffImage ExtractTiffOrCreate(ReadOnlySpan<byte> jpegBytes)` | Reads the APP1 EXIF segment (if any) and parses its TIFF area, or returns a fresh little-endian empty TIFF image if the JPEG doesn't have EXIF yet. |
 | `SetEmbeddedThumbnail` | `static byte[] SetEmbeddedThumbnail(ReadOnlySpan<byte> jpegBytes, byte[] thumbnailJpegBytes, int thumbnailWidth, int thumbnailHeight)` | Replaces (or creates) the IFD1 embedded JPEG thumbnail. Throws `InvalidOperationException` when the resulting EXIF segment exceeds the JPEG APP1 cap — callers wanting graceful downgrade should preflight via `BuildEmbeddedThumbnailPayload`. |
-
-#### `JpegOptimizer`
-
-JPEG marker reordering optimizer. Moves the EXIF APP1 segment to the first position after SOI for faster metadata/thumbnail access. All other segments retain their original relative order.
-
-| Member | Signature | Summary |
-| --- | --- | --- |
-| `Optimize` | `static void Optimize(Stream stream)` | Optimizes a JPEG by moving EXIF (APP1) to be the first segment after SOI. The stream is rewritten in place (overwritten from position 0, then truncated). |
 
 #### `JpegSegmentSurgery`
 

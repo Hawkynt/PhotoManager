@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
@@ -120,18 +120,27 @@
 
   <!-- JPEG / TIFF / PNG / WebP metadata surgery (namespace FileFormat.JpegArchive) compiled from
        the sibling CompressionWorkbench checkout, which has to sit beside this repository
-       (..\CompressionWorkbench). CompressionWorkbench folded its standalone, net8-capable
-       FileFormat.JpegArchive project into the net10-only Compression.Lib, and no NuGet package
-       ships these types, so the self-contained sources are compiled in here. The two files left
-       out implement CompressionWorkbench's archive-descriptor contracts (Compression.Registry,
-       net10-only) and are not used by PhotoManager - the same split the old project made for
-       its net8 target. -->
+       (..\CompressionWorkbench). No NuGet package ships these types.
+
+       A ProjectReference to Compression.Lib (the net10 project that owns these sources) was
+       evaluated with the move to net10 (#18) and rejected:
+         * it requires Hawkynt.FileFormats.Images >= 1.0.0.772 (NU1605 against the pinned 1.0.0),
+         * Compression.Lib and Hawkynt.FileFormats.Images both define FileFormat.Dng.DngReader /
+           FileFormat.Heif.HeifReader (CS0433), so every JpegArchive consumer, tests included,
+           would need an extern alias,
+         * it drags in ~46 MB of archive / audio / file-system assemblies for eleven small files, and
+           Compression.Lib is not a published package, so Hawkynt.PhotoManager.Core would have to
+           bundle all of it to stay restorable.
+
+       The files are listed explicitly rather than globbed: upstream keeps adding files that use
+       CompressionWorkbench-only contracts (Compression.Registry), and a list only breaks - loudly,
+       with CS2001 - when one of these eleven is renamed. -->
   <PropertyGroup>
     <CompressionWorkbenchJpegArchiveDir>$(MSBuildThisFileDirectory)..\..\CompressionWorkbench\Compression.Lib\FileFormats\FileFormat.JpegArchive\</CompressionWorkbenchJpegArchiveDir>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(CompressionWorkbenchJpegArchiveDir)*.cs"
-             Exclude="$(CompressionWorkbenchJpegArchiveDir)JpegArchiveDescriptor.cs;$(CompressionWorkbenchJpegArchiveDir)JpegLayoutMap.cs"
+    <CompressionWorkbenchJpegArchiveSource Include="ExifIfdParser;ExifTiffModel;ExifValueEncoding;IptcIimEncoder;JpegMetadataEditor;JpegSegmentSurgery;PngChunkSurgery;TiffMetadataEditor;TiffReader;TiffWriter;WebpChunkSurgery" />
+    <Compile Include="@(CompressionWorkbenchJpegArchiveSource->'$(CompressionWorkbenchJpegArchiveDir)%(Identity).cs')"
              Link="External\FileFormat.JpegArchive\%(Filename)%(Extension)" />
   </ItemGroup>
   <Target Name="CheckCompressionWorkbenchSibling" BeforeTargets="CoreCompile"
