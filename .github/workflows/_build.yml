@@ -67,8 +67,8 @@ jobs:
         with:
           node-version: '22'
 
-      # PhotoManager.Core has a sibling-repo ProjectReference to
-      # ..\..\CompressionWorkbench\FileFormat.JpegArchive\... — clone it
+      # PhotoManager.Core compiles the FileFormat.JpegArchive sources from
+      # ../CompressionWorkbench/Compression.Lib/FileFormats/ — clone it
       # next to the PhotoManager checkout so the relative path resolves.
       - name: Clone sibling CompressionWorkbench
         shell: bash

@@ -27,7 +27,7 @@ jobs:
       test-target: PhotoManager.Tests/PhotoManager.Tests.csproj
       dotnet-version: '8.x'
       os-matrix: '["ubuntu-latest","windows-latest","macos-latest"]'
-      # PhotoManager.Core has a ..\..\CompressionWorkbench\FileFormat.JpegArchive\... reference, so
+      # PhotoManager.Core compiles ..\CompressionWorkbench\Compression.Lib\FileFormats\FileFormat.JpegArchive\*.cs, so
       # the sibling has to sit BESIDE the workspace — which actions/checkout cannot do.
       clone-siblings: '[{"repository":"Hawkynt/CompressionWorkbench","path":"../CompressionWorkbench"}]'
       # One runner only: the committed reference must not depend on which machine produced it.

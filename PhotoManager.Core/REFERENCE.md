@@ -7,6 +7,311 @@
 > Every public and protected type and member, read from the built assembly and merged
 > with its XML documentation. Generated — edit the XML docs in source, not this file.
 
+### Namespace `FileFormat.JpegArchive`
+
+[`ExifIfdParser`](#exififdparser) · [`ExifIfdParser.Ifd1Thumbnail`](#exififdparserifd1thumbnail) · [`ExifPatch`](#exifpatch) · [`ExifValueEncoding`](#exifvalueencoding) · [`GpsPoint`](#gpspoint) · [`IptcFields`](#iptcfields) · [`IptcIimEncoder`](#iptciimencoder) · [`JpegMetadataEditor`](#jpegmetadataeditor) · [`JpegOptimizer`](#jpegoptimizer) · [`JpegSegmentSurgery`](#jpegsegmentsurgery) · [`PngChunkSurgery`](#pngchunksurgery) · [`TiffEntry`](#tiffentry) · [`TiffFieldType`](#tifffieldtype) · [`TiffIfd`](#tiffifd) · [`TiffImage`](#tiffimage) · [`TiffMetadataEditor`](#tiffmetadataeditor) · [`TiffReader`](#tiffreader) · [`TiffTags`](#tifftags) · [`TiffWriter`](#tiffwriter) · [`WebpChunkSurgery`](#webpchunksurgery)
+
+#### `ExifIfdParser`
+
+Reads the EXIF IFD structure far enough to locate the IFD1 thumbnail JPEG offset and length (tags 0x0201 JPEGInterchangeFormat and 0x0202 JPEGInterchangeFormatLength). Byte-order is detected from the EXIF header's first two bytes ("II" = little-endian, "MM" = big-endian); subsequent reads use that endianness.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FindIfd1Thumbnail` | `static Ifd1Thumbnail FindIfd1Thumbnail(ReadOnlySpan<byte> tiffArea)` | Parses an EXIF APP1 segment payload (excluding the leading "Exif\0\0" 6-byte header) and returns the IFD1 thumbnail locator, or null if absent. |
+
+#### `ExifIfdParser.Ifd1Thumbnail`
+
+Represents an ifd 1 thumbnail.
+
+Implements `IEquatable<Ifd1Thumbnail>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Ifd1Thumbnail` | `Ifd1Thumbnail(int Offset, int Length)` | Represents an ifd 1 thumbnail. |
+| `Length` | `int Length { get; init; }` |  |
+| `Offset` | `int Offset { get; init; }` |  |
+
+#### `ExifPatch`
+
+Set of metadata fields to write into a JPEG's APP1 EXIF segment. Null fields are left unchanged; setting a field overwrites whatever was there.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ExifPatch` | `ExifPatch()` |  |
+| `DateTimeDigitized` | `DateTime? DateTimeDigitized { get; init; }` | EXIF SubIFD `DateTimeDigitized` (0x9004) — when the file was created. |
+| `DateTimeModified` | `DateTime? DateTimeModified { get; init; }` | IFD0 `DateTime` (0x0132) — last-modified. |
+| `DateTimeOriginal` | `DateTime? DateTimeOriginal { get; init; }` | EXIF SubIFD `DateTimeOriginal` (0x9003) — when the shutter closed. |
+| `Gps` | `GpsPoint? Gps { get; init; }` | Gets or sets the gps. |
+| `ImageDescription` | `string ImageDescription { get; init; }` | Gets or sets the image description. |
+| `ImageDirectionDegrees` | `double? ImageDirectionDegrees { get; init; }` | Gets or sets the image direction degrees. |
+| `ImageDirectionIsMagnetic` | `bool ImageDirectionIsMagnetic { get; init; }` | Gets a value indicating whether image direction is magnetic. |
+| `TargetGps` | `GpsPoint? TargetGps { get; init; }` | Gets or sets the target gps. |
+
+#### `ExifValueEncoding`
+
+Helpers that encode common EXIF value types — ASCII strings, RATIONAL triples for GPS coordinates, altitude — into the byte layouts a `TiffEntry` expects. All emissions respect the endianness of the TIFF area they'll be stitched into.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Ascii` | `static TiffEntry Ascii(ushort tag, string value)` | Encodes an ASCII string (trailing NUL required by the EXIF spec). |
+| `Byte` | `static TiffEntry Byte(ushort tag, byte value)` | Encodes a single-byte value (e.g. GPSAltitudeRef: 0=above sea level, 1=below). |
+| `GpsCoordinate` | `static TiffEntry GpsCoordinate(ushort tag, double absoluteDegrees, bool littleEndian)` | Encodes a GPS latitude/longitude as three RATIONAL values (degrees, minutes, seconds). The caller passes the absolute value; the ref tag (N/S/E/W) is written as a separate ASCII entry via `Ascii`. |
+| `ParseAscii` | `static string ParseAscii(TiffEntry entry)` | Parses the ascii from the supplied data. |
+| `ParseGpsCoordinate` | `static double? ParseGpsCoordinate(TiffEntry entry, bool littleEndian)` | Parses a GPS coordinate tuple (three RATIONAL values) back into a decimal-degree absolute value. |
+| `ParseRational` | `static double? ParseRational(TiffEntry entry, bool littleEndian)` | Parses the rational from the supplied data. |
+| `Rational` | `static TiffEntry Rational(ushort tag, double value, bool littleEndian, uint denominator = 1000000)` | Encodes a single RATIONAL (numerator/denominator). Used for altitude and image-direction degrees. |
+| `Short` | `static TiffEntry Short(ushort tag, ushort value, bool littleEndian)` | Encodes a single unsigned short (e.g. Orientation). |
+
+#### `GpsPoint`
+
+Plain point struct used for EXIF patching to avoid a cross-cutting dependency on PhotoManager.Core types inside this library.
+
+Implements `IEquatable<GpsPoint>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `GpsPoint` | `GpsPoint(double Latitude, double Longitude, double? AltitudeMeters = null)` | Plain point struct used for EXIF patching to avoid a cross-cutting dependency on PhotoManager.Core types inside this library. |
+| `AltitudeMeters` | `double? AltitudeMeters { get; init; }` |  |
+| `Latitude` | `double Latitude { get; init; }` |  |
+| `Longitude` | `double Longitude { get; init; }` |  |
+
+#### `IptcFields`
+
+A subset of the IPTC-IIM "Application Record" (record 2) fields that photo tools read almost universally. IIM is the binary metadata format that predates XMP; many legacy apps (Windows Explorer details pane, older Lightroom, most DAMs) still read it preferentially. Field reference: https://www.iptc.org/std/photometadata/documentation/mapping-guidelines/
+
+Implements `IEquatable<IptcFields>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `IptcFields` | `IptcFields()` |  |
+| `ByLine` | `string ByLine { get; init; }` | Gets or sets the by line. |
+| `Caption` | `string Caption { get; init; }` | Gets or sets the caption. |
+| `City` | `string City { get; init; }` | Gets or sets the city. |
+| `CopyrightNotice` | `string CopyrightNotice { get; init; }` | Gets or sets the copyright notice. |
+| `CountryCode` | `string CountryCode { get; init; }` | Gets or sets the country code. |
+| `CountryName` | `string CountryName { get; init; }` | Gets or sets the country name. |
+| `CreatorJobTitle` | `string CreatorJobTitle { get; init; }` | Gets or sets the creator job title. |
+| `Credit` | `string Credit { get; init; }` | Gets or sets the credit. |
+| `DateCreatedYyyyMmDd` | `string DateCreatedYyyyMmDd { get; init; }` | Gets or sets the date created yyyy mm dd. |
+| `DescriptionWriter` | `string DescriptionWriter { get; init; }` | Gets or sets the description writer. |
+| `Headline` | `string Headline { get; init; }` | Gets or sets the headline. |
+| `Instructions` | `string Instructions { get; init; }` | Gets or sets the instructions. |
+| `IsEmpty` | `bool IsEmpty { get; }` | Gets a value indicating whether is empty. |
+| `Keywords` | `IReadOnlyList<string> Keywords { get; init; }` | Gets or sets the keywords. |
+| `ObjectName` | `string ObjectName { get; init; }` | Gets or sets the object name. |
+| `ProvinceState` | `string ProvinceState { get; init; }` | Gets or sets the province state. |
+| `Source` | `string Source { get; init; }` | Gets or sets the source. |
+| `SubLocation` | `string SubLocation { get; init; }` | Gets or sets the sub location. |
+| `TimeCreatedHhMmSsZz` | `string TimeCreatedHhMmSsZz { get; init; }` | Gets or sets the time created hh mm ss zz. |
+| `TransmissionReference` | `string TransmissionReference { get; init; }` | Gets or sets the transmission reference. |
+
+#### `IptcIimEncoder`
+
+Encodes and decodes IPTC-IIM records — the tag-length-value sequence used inside both JPEG APP13 Photoshop IRBs and TIFF tag 0x83BB. Tag marker: `0x1C` followed by record number (2 = application) and dataset number. Length is big-endian 2 bytes; data follows. The optional 1:90 "Coded Character Set" field (value `ESC % G`) marks the record as UTF-8 — we always write that first so non-ASCII names/cities round-trip.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `DsByLine` | `const byte DsByLine` | Defines the ds by line constant value. |
+| `DsCaption` | `const byte DsCaption` | Defines the ds caption constant value. |
+| `DsCity` | `const byte DsCity` | Defines the ds city constant value. |
+| `DsCodedCharacterSet` | `const byte DsCodedCharacterSet` | Defines the ds coded character set constant value. |
+| `DsCopyrightNotice` | `const byte DsCopyrightNotice` | Defines the ds copyright notice constant value. |
+| `DsCountryCode` | `const byte DsCountryCode` | Defines the ds country code constant value. |
+| `DsCountryName` | `const byte DsCountryName` | Defines the ds country name constant value. |
+| `DsCreatorJobTitle` | `const byte DsCreatorJobTitle` | Defines the ds creator job title constant value. |
+| `DsCredit` | `const byte DsCredit` | Defines the ds credit constant value. |
+| `DsDateCreated` | `const byte DsDateCreated` | Defines the ds date created constant value. |
+| `DsDescriptionWriter` | `const byte DsDescriptionWriter` | Defines the ds description writer constant value. |
+| `DsHeadline` | `const byte DsHeadline` | Defines the ds headline constant value. |
+| `DsInstructions` | `const byte DsInstructions` | Defines the ds instructions constant value. |
+| `DsKeywords` | `const byte DsKeywords` | Defines the ds keywords constant value. |
+| `DsObjectName` | `const byte DsObjectName` | Defines the ds object name constant value. |
+| `DsProvinceState` | `const byte DsProvinceState` | Defines the ds province state constant value. |
+| `DsSource` | `const byte DsSource` | Defines the ds source constant value. |
+| `DsSubLocation` | `const byte DsSubLocation` | Defines the ds sub location constant value. |
+| `DsTimeCreated` | `const byte DsTimeCreated` | Defines the ds time created constant value. |
+| `DsTransmissionReference` | `const byte DsTransmissionReference` | Defines the ds transmission reference constant value. |
+| `Decode` | `static IptcFields Decode(ReadOnlySpan<byte> payload)` | Decodes a raw IPTC payload back into typed fields. Skips unknown datasets silently so future tag additions don't break older readers. |
+| `Encode` | `static byte[] Encode(IptcFields fields)` | Writes the given fields to a byte buffer in IPTC-IIM form (no 8BIM wrapper). |
+
+#### `JpegMetadataEditor`
+
+High-level JPEG metadata editor. Reads the APP1 EXIF segment (if any), applies a patch to the TIFF tag tree, and writes the updated EXIF back plus optional XMP in a single pass. Image pixel data is byte-for-byte preserved — only APP1 segments are touched.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ApplyExifPatch` | `static byte[] ApplyExifPatch(ReadOnlySpan<byte> jpegBytes, ExifPatch patch)` | Applies `patch` to the EXIF IFD structure inside `jpegBytes` and returns the modified JPEG. A missing EXIF segment is created; existing unknown tags are preserved. |
+| `BuildEmbeddedThumbnailPayload` | `static byte[] BuildEmbeddedThumbnailPayload(ReadOnlySpan<byte> jpegBytes, byte[] thumbnailJpegBytes, int thumbnailWidth, int thumbnailHeight)` | Builds the APP1 EXIF payload (incl. the 6-byte `Exif\0\0` prefix) for embedding `thumbnailJpegBytes` as the IFD1 thumbnail of `jpegBytes`. Existing IFD0 entries are preserved. Use `MaxApp1PayloadBytes` to check against the single-APP1 cap before calling `SetEmbeddedThumbnail`; this lets callers iterate on dimensions / quality without writing the file repeatedly. |
+| `ExtractTiffOrCreate` | `static TiffImage ExtractTiffOrCreate(ReadOnlySpan<byte> jpegBytes)` | Reads the APP1 EXIF segment (if any) and parses its TIFF area, or returns a fresh little-endian empty TIFF image if the JPEG doesn't have EXIF yet. |
+| `SetEmbeddedThumbnail` | `static byte[] SetEmbeddedThumbnail(ReadOnlySpan<byte> jpegBytes, byte[] thumbnailJpegBytes, int thumbnailWidth, int thumbnailHeight)` | Replaces (or creates) the IFD1 embedded JPEG thumbnail. Throws `InvalidOperationException` when the resulting EXIF segment exceeds the JPEG APP1 cap — callers wanting graceful downgrade should preflight via `BuildEmbeddedThumbnailPayload`. |
+
+#### `JpegOptimizer`
+
+JPEG marker reordering optimizer. Moves the EXIF APP1 segment to the first position after SOI for faster metadata/thumbnail access. All other segments retain their original relative order.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Optimize` | `static void Optimize(Stream stream)` | Optimizes a JPEG by moving EXIF (APP1) to be the first segment after SOI. The stream is rewritten in place (overwritten from position 0, then truncated). |
+
+#### `JpegSegmentSurgery`
+
+Byte-level JPEG segment manipulation. Walks an APP-marker chain to find-and-replace (or insert) the XMP APP1 segment so XMP updates don't re-encode the image. JPEG structure reference: SOI (FF D8), then a sequence of segments of form `FF xx [len_hi] [len_lo] [payload]` where `len` is 2 bytes big-endian and INCLUDES itself (but not the marker), until SOS (FF DA) starts the compressed scan. APP1 XMP is identified by the 29-byte ASCII prefix `http://ns.adobe.com/xap/1.0/\0`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `MaxApp1PayloadBytes` | `const int MaxApp1PayloadBytes` | Largest payload (after the 2-byte length field) a single JPEG APP segment can hold. Callers building APP1 EXIF / XMP payloads use this as the hard cap before falling back to splitting (XMP) or shrinking (thumbnails). |
+| `ReplaceExifSegment` | `static byte[] ReplaceExifSegment(ReadOnlySpan<byte> input, byte[] exifPayload)` | Produces a new JPEG byte array with the APP1 EXIF segment replaced by `exifPayload` (which must already include the `Exif\0\0` 6-byte prefix followed by the TIFF-area bytes). Existing EXIF segments are replaced; if none was present, the new one is inserted right after SOI (before any non-APPn segment). |
+| `ReplaceIptcSegment` | `static byte[] ReplaceIptcSegment(ReadOnlySpan<byte> input, byte[] iptcBytes)` | Replaces (or inserts) the IPTC-IIM record inside a Photoshop APP13 IRB. Preserves any other IRBs in the existing APP13 (e.g. resolution info, caption digest) so we don't clobber Photoshop-specific settings the user might have set elsewhere. |
+| `ReplaceXmpSegment` | `static byte[] ReplaceXmpSegment(ReadOnlySpan<byte> input, byte[] xmpBytes)` | Produces a new JPEG byte array identical to `input` except the XMP APP1 segment is set to `xmpBytes`. Existing XMP APP1 segments are replaced; if none was present, a new one is inserted right after SOI (or any JFIF/APP0 segment that immediately follows SOI). |
+| `TryReadExifSegment` | `static byte[] TryReadExifSegment(ReadOnlySpan<byte> input)` | Returns the APP1 EXIF payload (INCLUDING the 6-byte `Exif\0\0` prefix) for callers that want to parse the TIFF area themselves. |
+| `TryReadIptcSegment` | `static byte[] TryReadIptcSegment(ReadOnlySpan<byte> input)` | Returns the raw IPTC payload (the bytes *inside* IRB 0x0404, without the 8BIM wrapper) from the APP13 segment. Returns null when there is no APP13 or the IPTC IRB isn't present. |
+| `TryReadXmpSegment` | `static byte[] TryReadXmpSegment(ReadOnlySpan<byte> input)` | Reads the XMP APP1 payload out of a JPEG, if present. Returns null when no XMP segment exists. |
+
+#### `PngChunkSurgery`
+
+Byte-level PNG chunk manipulation for XMP metadata. PNG layout: 8-byte signature (`89 50 4E 47 0D 0A 1A 0A`) then a sequence of chunks, each of form `[len BE u32] [type BE u32] [data] [crc32 BE]` where `len` counts data bytes only and `crc32` is computed over type+data. Chunk order: IHDR first, IEND last; everything else in between. XMP lives in an `iTXt` chunk with keyword `XML:com.adobe.xmp`. This module stays in the shared library so PNG, JPEG, and future formats can share one home for low-level container ops.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ReplaceXmpChunk` | `static byte[] ReplaceXmpChunk(ReadOnlySpan<byte> input, byte[] xmpBytes)` | Replaces or inserts an iTXt XMP chunk into `input` so the resulting PNG carries `xmpBytes`. Existing iTXt XMP chunks are removed; the new one is inserted right after IHDR where PNG readers reliably pick it up. Image data (IDAT) is untouched. |
+| `TryReadXmpChunk` | `static byte[] TryReadXmpChunk(ReadOnlySpan<byte> input)` | Returns the XMP UTF-8 payload from the first iTXt XMP chunk, or null. |
+
+#### `TiffEntry`
+
+One entry from a TIFF IFD: the 2-byte tag number, the type, the element count, and the raw bytes of the value (already pulled out-of-line if the stored value was too large to fit in the entry's 4-byte value slot). We deliberately keep the value as opaque bytes so unknown tags round-trip unchanged — the whole point of a write path that doesn't corrupt the EXIF structure is that we preserve what we don't understand.
+
+Implements `IEquatable<TiffEntry>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TiffEntry` | `TiffEntry(ushort Tag, TiffFieldType Type, uint Count, byte[] ValueBytes)` | One entry from a TIFF IFD: the 2-byte tag number, the type, the element count, and the raw bytes of the value (already pulled out-of-line if the stored value was too large to fit in the entry's 4-byte value slot). We deliberately keep the value as opaque bytes so unknown tags round-trip unchanged — the whole point of a write path that doesn't corrupt the EXIF structure is that we preserve what we don't understand. |
+| `Count` | `uint Count { get; init; }` |  |
+| `Tag` | `ushort Tag { get; init; }` |  |
+| `Type` | `TiffFieldType Type { get; init; }` |  |
+| `ValueBytes` | `byte[] ValueBytes { get; init; }` |  |
+| `ValueLength` | `int ValueLength { get; }` | Gets the value length. |
+
+#### `TiffFieldType`
+
+TIFF-format tag types as defined by the TIFF 6.0 spec. Used by EXIF IFDs which are just TIFF IFDs living inside a JPEG APP1 segment (after the six-byte "Exif\0\0" marker) or a TIFF file.
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Byte` | `1` | Specifies the byte option. |
+| `Ascii` | `2` | Specifies the ascii option. |
+| `Short` | `3` | Specifies the short option. |
+| `Long` | `4` | Specifies the long option. |
+| `Rational` | `5` | Specifies the rational option. |
+| `SByte` | `6` | Specifies the s byte option. |
+| `Undefined` | `7` | Specifies the undefined option. |
+| `SShort` | `8` | Specifies the s short option. |
+| `SLong` | `9` | Specifies the s long option. |
+| `SRational` | `10` | Specifies the s rational option. |
+| `Float` | `11` | Specifies the float option. |
+| `Double` | `12` | Specifies the double option. |
+| `Ifd` | `13` | Specifies the ifd option. |
+
+#### `TiffIfd`
+
+One IFD (Image File Directory): an ordered list of `TiffEntry` plus a pointer to the next IFD if there is one (used by IFD0→IFD1 for the embedded thumbnail chain).
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TiffIfd` | `TiffIfd()` |  |
+| `Entries` | `List<TiffEntry> Entries { get; }` | Gets the entries. |
+| `Next` | `TiffIfd Next { get; set; }` | Gets or sets the next. |
+| `SubIfds` | `Dictionary<ushort, TiffIfd> SubIfds { get; }` | Sub-IFDs referenced by entries in this IFD. Key = tag number of the pointer in `Entries`. Common tags: 0x8769 (EXIF SubIFD), 0x8825 (GPS IFD), 0xA005 (Interop IFD). |
+| `FindEntry` | `TiffEntry FindEntry(ushort tag)` | Performs the find entry operation. |
+| `RemoveEntry` | `bool RemoveEntry(ushort tag)` | Performs the remove entry operation. |
+| `SetEntry` | `void SetEntry(TiffEntry entry)` | Removes any existing entry with this tag and appends the new one. |
+
+#### `TiffImage`
+
+Root container for a parsed EXIF/TIFF area: byte order, magic number, IFD0 (which chains to IFD1 via `Next` and hangs the EXIF and GPS sub-IFDs off `SubIfds`).
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TiffImage` | `TiffImage()` |  |
+| `Ifd0` | `TiffIfd Ifd0 { get; init; }` | Gets or sets the ifd 0. |
+| `LittleEndian` | `bool LittleEndian { get; init; }` | Gets a value indicating whether little endian. |
+| `ThumbnailJpegBytes` | `byte[] ThumbnailJpegBytes { get; set; }` | Optional embedded JPEG thumbnail bytes. When set together with an IFD1 chain (`Next`), `TiffWriter` writes the blob after the IFD1 entries and back-patches the IFD1 `JpegInterchangeFormat` (0x0201) and `JpegInterchangeFormatLength` (0x0202) tags so EXIF readers find it. Reading thumbnail bytes back from an existing TIFF is not done here yet — that's a follow-up. |
+
+#### `TiffMetadataEditor`
+
+High-level editor for standalone TIFF files. A TIFF file's byte layout IS a TIFF area, so the existing `TiffReader` + `TiffWriter` can operate on it directly. XMP in TIFF lives in tag 0x02BC (XMLPacket) on IFD0 as a BYTE/UNDEFINED array.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `XmpPacketTag` | `const ushort XmpPacketTag` | Defines the xmp packet tag constant value. |
+| `ApplyPatch` | `static byte[] ApplyPatch(ReadOnlySpan<byte> tiffBytes, ExifPatch exifPatch, byte[] xmpBytes)` | Applies an `ExifPatch` plus an XMP payload to a TIFF file. |
+| `ReplaceXmpPacket` | `static byte[] ReplaceXmpPacket(ReadOnlySpan<byte> tiffBytes, byte[] xmpBytes)` | Replaces or inserts the XMP packet in a TIFF's IFD0 (tag 0x02BC). Image data is preserved because `TiffWriter` copies every unrelated tag byte-for-byte. |
+| `TryReadXmpPacket` | `static byte[] TryReadXmpPacket(ReadOnlySpan<byte> tiffBytes)` | Attempts to read the xmp packet from the supplied input. |
+
+#### `TiffReader`
+
+Reads the complete TIFF structure out of an APP1 EXIF payload: byte order, IFD0, IFD1 (if present), and any sub-IFDs referenced by EXIF / GPS / Interoperability pointers. Unknown tags are kept as raw byte values so a subsequent writer round-trip doesn't lose data.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `BytesPerComponent` | `static uint BytesPerComponent(TiffFieldType type)` | Performs the bytes per component operation. |
+| `Parse` | `static TiffImage Parse(ReadOnlySpan<byte> tiffArea)` | Parses a TIFF area — the bytes AFTER the `Exif\0\0` header when the area came from a JPEG APP1 segment, or the whole file for a raw TIFF. |
+| `ReadUnsignedLong` | `static uint ReadUnsignedLong(byte[] valueBytes, bool littleEndian)` | Reads the raw bytes of a Long-typed value. Callers that already know the endianness use this to dereference sub-IFD pointer entries. |
+
+#### `TiffTags`
+
+Well-known TIFF / EXIF tag numbers we care about for the PhotoManager write path. Grouped by IFD: main (IFD0), EXIF sub-IFD, GPS sub-IFD.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Artist` | `const ushort Artist` | Defines the artist constant value. |
+| `Compression` | `const ushort Compression` | Defines the compression constant value. |
+| `Copyright` | `const ushort Copyright` | Defines the copyright constant value. |
+| `DateTimeDigitized` | `const ushort DateTimeDigitized` | Defines the date time digitized constant value. |
+| `DateTimeOriginal` | `const ushort DateTimeOriginal` | Defines the date time original constant value. |
+| `DateTime` | `const ushort DateTime` | Defines the date time constant value. |
+| `ExifSubIfdPointer` | `const ushort ExifSubIfdPointer` | Defines the exif sub ifd pointer constant value. |
+| `ExposureTime` | `const ushort ExposureTime` | Defines the exposure time constant value. |
+| `FNumber` | `const ushort FNumber` | Defines the f number constant value. |
+| `GpsAltitudeRef` | `const ushort GpsAltitudeRef` | Defines the gps altitude ref constant value. |
+| `GpsAltitude` | `const ushort GpsAltitude` | Defines the gps altitude constant value. |
+| `GpsDestLatitudeRef` | `const ushort GpsDestLatitudeRef` | Defines the gps dest latitude ref constant value. |
+| `GpsDestLatitude` | `const ushort GpsDestLatitude` | Defines the gps dest latitude constant value. |
+| `GpsDestLongitudeRef` | `const ushort GpsDestLongitudeRef` | Defines the gps dest longitude ref constant value. |
+| `GpsDestLongitude` | `const ushort GpsDestLongitude` | Defines the gps dest longitude constant value. |
+| `GpsImgDirectionRef` | `const ushort GpsImgDirectionRef` | Defines the gps img direction ref constant value. |
+| `GpsImgDirection` | `const ushort GpsImgDirection` | Defines the gps img direction constant value. |
+| `GpsLatitudeRef` | `const ushort GpsLatitudeRef` | Defines the gps latitude ref constant value. |
+| `GpsLatitude` | `const ushort GpsLatitude` | Defines the gps latitude constant value. |
+| `GpsLongitudeRef` | `const ushort GpsLongitudeRef` | Defines the gps longitude ref constant value. |
+| `GpsLongitude` | `const ushort GpsLongitude` | Defines the gps longitude constant value. |
+| `GpsMapDatum` | `const ushort GpsMapDatum` | Defines the gps map datum constant value. |
+| `GpsSubIfdPointer` | `const ushort GpsSubIfdPointer` | Defines the gps sub ifd pointer constant value. |
+| `ImageDescription` | `const ushort ImageDescription` | Defines the image description constant value. |
+| `JpegInterchangeFormatLength` | `const ushort JpegInterchangeFormatLength` | Defines the jpeg interchange format length constant value. |
+| `JpegInterchangeFormat` | `const ushort JpegInterchangeFormat` | Defines the jpeg interchange format constant value. |
+| `Make` | `const ushort Make` | Defines the make constant value. |
+| `Model` | `const ushort Model` | Defines the model constant value. |
+| `Orientation` | `const ushort Orientation` | Defines the orientation constant value. |
+| `Software` | `const ushort Software` | Defines the software constant value. |
+| `UserComment` | `const ushort UserComment` | Defines the user comment constant value. |
+
+#### `TiffWriter`
+
+Serializes a `TiffImage` back to a byte array. Layout order: 1. 8-byte TIFF header (byte-order + magic + IFD0 offset). 2. IFD0 table (count + entries + next-offset slot). 3. IFD1 table, if any. 4. Sub-IFD tables (EXIF, GPS, Interop) in the order they appear in IFD0.SubIfds. 5. Out-of-line values (any value > 4 bytes) are appended and their offsets back-patched into the entry slot. The writer does NOT preserve byte-for-byte identity with the original TIFF area — it re-emits everything in a canonical order. The point is that tag values and sub-IFD relationships round-trip, which is what downstream consumers care about.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Serialize` | `static byte[] Serialize(TiffImage image)` | Performs the serialize operation. |
+
+#### `WebpChunkSurgery`
+
+Byte-level WebP chunk manipulation for XMP metadata. WebP is a RIFF container: `"RIFF" + size(u32 LE) + "WEBP" + chunks`. Each chunk is `[fourcc(4)] [size(u32 LE)] [payload] [optional pad byte to even size]`. XMP lives in an `"XMP "` chunk (space-padded fourcc). Simple WebP files use a single `"VP8 "` (lossy) or `"VP8L"` (lossless) chunk and have no place for metadata. Extended WebP uses `"VP8X"` as the first chunk with a 10-byte header whose flags word advertises which optional chunks are present (bit 2 = XMP, bit 3 = EXIF, bit 4 = alpha, bit 5 = animation, bit 8 = ICC). To add XMP to a simple WebP we promote it to VP8X first.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ReplaceXmpChunk` | `static byte[] ReplaceXmpChunk(ReadOnlySpan<byte> input, byte[] xmpBytes)` | Replaces or inserts the `XMP ` chunk in a WebP file. For simple WebPs, promotes to VP8X form so the XMP flag is set (readers will otherwise ignore the chunk). Canvas width/height are copied from the original VP8/VP8L bitstream. |
+| `TryReadXmpChunk` | `static byte[] TryReadXmpChunk(ReadOnlySpan<byte> input)` | Returns the raw XMP chunk payload, or null if the WebP doesn't carry one. |
+
 ### Namespace `Hawkynt.PhotoManager.Core`
 
 [`AppDataPaths`](#appdatapaths)
